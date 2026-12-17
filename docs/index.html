@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>zai-part — boîte à outils IA Z.ai (CLI + Web)</title>
+<meta name="description" content="Vitrine de zai-part : un CLI unique et une interface web Next.js pour le chat, la recherche web, la génération d'images, la vision, la voix (TTS/ASR) et la vidéo sur z-ai-web-dev-sdk.">
+<style>
+  :root {
+    --bg: #0a0e16;
+    --panel: #111726;
+    --panel-2: #0d1220;
+    --line: #1f2737;
+    --text: #e8ebf2;
+    --muted: #98a2b8;
+    --accent: #6ea8fe;
+    --accent-soft: rgba(110, 168, 254, 0.12);
+    --code-bg: #0b0f1a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
+    line-height: 1.6;
+  }
+  .wrap { max-width: 1060px; margin: 0 auto; padding: 0 24px; }
+
+  /* ---- barre de navigation ---- */
+  .top { border-bottom: 1px solid var(--line); background: rgba(10, 14, 22, 0.85); position: sticky; top: 0; backdrop-filter: blur(8px); z-index: 10; }
+  .bar { display: flex; align-items: center; justify-content: space-between; height: 60px; }
+  .brand { font-weight: 700; font-size: 18px; letter-spacing: 0.5px; }
+  .brand::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--accent); margin-right: 10px; }
+  nav { display: flex; align-items: center; gap: 22px; }
+  nav a { color: var(--muted); text-decoration: none; font-size: 14px; }
+  nav a:hover { color: var(--text); }
+
+  /* ---- boutons ---- */
+  .btn { display: inline-block; padding: 12px 22px; border-radius: 10px; font-size: 15px; font-weight: 600; text-decoration: none; border: 1px solid transparent; transition: transform 0.12s ease, background 0.12s ease; }
+  .btn:hover { transform: translateY(-1px); }
+  .btn.primary { background: linear-gradient(135deg, #3d7dff, #6ea8fe); color: #ffffff; }
+  .btn.ghost { border-color: var(--line); color: var(--text); background: transparent; }
+  .btn.ghost:hover { background: var(--accent-soft); border-color: var(--accent); }
+  .btn.small { padding: 8px 14px; font-size: 13px; border-radius: 8px; }
+
+  /* ---- héros ---- */
+  .hero { padding: 84px 0 40px; position: relative; }
+  .hero::before { content: ""; position: absolute; inset: -60px 0 auto 0; height: 320px; background: radial-gradient(600px 220px at 30% 0%, rgba(110, 168, 254, 0.16), transparent 70%); pointer-events: none; }
+  .badge { display: inline-block; font-size: 12.5px; font-weight: 600; color: var(--accent); background: var(--accent-soft); border: 1px solid rgba(110, 168, 254, 0.35); border-radius: 999px; padding: 5px 14px; letter-spacing: 0.4px; }
+  h1 { font-size: clamp(2rem, 5vw, 3.1rem); line-height: 1.15; margin: 22px 0 18px; letter-spacing: -0.5px; }
+  .accent { color: var(--accent); }
+  .lead { font-size: 17.5px; color: var(--muted); max-width: 720px; }
+  .cta { display: flex; flex-wrap: wrap; gap: 14px; margin: 30px 0 14px; }
+  .note { font-size: 13.5px; color: var(--muted); max-width: 680px; }
+
+  /* ---- bande de chiffres ---- */
+  .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin: 44px 0 10px; }
+  .fact { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; }
+  .fact b { display: block; font-size: 26px; color: var(--accent); letter-spacing: -0.5px; }
+  .fact span { font-size: 13.5px; color: var(--muted); }
+
+  /* ---- sections ---- */
+  section { padding: 46px 0; }
+  h2 { font-size: 24px; letter-spacing: -0.3px; margin-bottom: 10px; }
+  .sub { color: var(--muted); max-width: 760px; margin-bottom: 26px; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; }
+  .card h3 { font-size: 16px; margin-bottom: 8px; }
+  .card h3::before { content: ""; display: block; width: 26px; height: 3px; border-radius: 2px; background: var(--accent); margin-bottom: 10px; }
+  .card p { font-size: 14px; color: var(--muted); }
+
+  /* ---- code ---- */
+  pre { background: var(--code-bg); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; overflow-x: auto; font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; font-size: 13px; line-height: 1.65; color: #c9d4ea; margin: 16px 0; }
+  code.inline { background: var(--code-bg); border: 1px solid var(--line); border-radius: 6px; padding: 2px 7px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; color: #c9d4ea; }
+
+  /* ---- encadré architecture ---- */
+  .panel { background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 12px; padding: 22px 26px; }
+  .panel p { color: var(--muted); font-size: 15px; margin-bottom: 10px; }
+  .panel p:last-child { margin-bottom: 0; }
+
+  /* ---- étapes ---- */
+  ol.steps { counter-reset: step; list-style: none; margin: 20px 0 26px; }
+  ol.steps li { counter-increment: step; position: relative; padding: 0 0 20px 54px; color: var(--muted); font-size: 15px; }
+  ol.steps li::before { content: counter(step); position: absolute; left: 0; top: -2px; width: 34px; height: 34px; border-radius: 10px; background: var(--accent-soft); border: 1px solid rgba(110, 168, 254, 0.4); color: var(--accent); font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  ol.steps b { color: var(--text); }
+
+  footer { border-top: 1px solid var(--line); margin-top: 30px; padding: 26px 0 40px; color: var(--muted); font-size: 13.5px; }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 10px 26px; justify-content: space-between; }
+  footer a { color: var(--accent); text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
+
+  @media (max-width: 640px) {
+    nav a:not(.btn) { display: none; }
+    .hero { padding-top: 56px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand">zai-part</div>
+    <nav>
+      <a href="#capacites">Capacités</a>
+      <a href="#cli">CLI &amp; API</a>
+      <a href="#architecture">Architecture</a>
+      <a href="#deployer">Déploiement</a>
+      <a class="btn ghost small" href="https://github.com/outhaume-side/zai-part">Code source</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="hero">
+    <span class="badge">v2.0.0 · Node.js · Next.js · React 19</span>
+    <h1>La boîte à outils IA <span class="accent">Z.ai</span>,<br>en CLI comme dans le navigateur</h1>
+    <p class="lead">
+      <strong>zai-part</strong> unifie sur <code class="inline">z-ai-web-dev-sdk</code> le chat multi-tours,
+      la recherche web sourcée, la génération d'images, la vision, la synthèse et la transcription
+      vocale, et la génération de vidéo. Un CLI unique pour vos scripts, une interface Next.js à
+      six onglets pour le quotidien.
+    </p>
+    <div class="cta">
+      <a class="btn primary" href="https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fouthaume-side%2Fzai-part%2Ftree%2Fmain%2Fweb&amp;project-name=zaip-web&amp;repository-name=zai-part&amp;env=ZAI_CONFIG_JSON">Déployer l'application sur Vercel</a>
+      <a class="btn ghost" href="https://github.com/outhaume-side/zai-part">Voir le code source</a>
+    </div>
+    <p class="note">
+      Cette page est une vitrine statique hébergée sur GitHub Pages. L'application interactive
+      complète (routes API côté serveur, clé jamais exposée au navigateur) se déploie sur Vercel
+      en deux minutes avec le bouton ci-dessus.
+    </p>
+
+    <div class="facts">
+      <div class="fact"><b>8</b><span>capacités : chat, search, ask, vision, image, TTS, ASR, vidéo</span></div>
+      <div class="fact"><b>10</b><span>routes API Next.js documentées et testables</span></div>
+      <div class="fact"><b>1</b><span>CLI unifié <code class="inline">zaip</code> avec sortie --json</span></div>
+      <div class="fact"><b>0</b><span>clé exposée : le secret reste côté serveur</span></div>
+    </div>
+  </section>
+
+  <section id="capacites">
+    <h2>Capacités</h2>
+    <p class="sub">Chaque capacité existe en trois formes : une commande CLI, une fonction d'API Node, et un onglet de l'interface web.</p>
+    <div class="grid">
+      <div class="card">
+        <h3>Chat multi-tours</h3>
+        <p>Sessions persistées en JSON, prompt système, mode thinking affiché à part, historique conservé entre les appels.</p>
+      </div>
+      <div class="card">
+        <h3>Recherche &amp; Ask</h3>
+        <p>Résultats web bruts avec cache TTL, puis synthèse rédigée par le LLM avec citations [n] cliquables dans l'interface.</p>
+      </div>
+      <div class="card">
+        <h3>Génération d'images</h3>
+        <p>Sept formats supportés, galerie dans le navigateur, format réel JPEG/PNG détecté par lecture des octets magiques.</p>
+      </div>
+      <div class="card">
+        <h3>Vision</h3>
+        <p>Analyse d'une image par URL ou par fichier local (data-URL), description détaillée par le modèle de vision.</p>
+      </div>
+      <div class="card">
+        <h3>Voix : TTS &amp; ASR</h3>
+        <p>Synthèse vocale (voix, vitesse 0.5 à 2) et transcription d'un fichier audio ou d'un enregistrement micro direct.</p>
+      </div>
+      <div class="card">
+        <h3>Vidéo</h3>
+        <p>Tâche asynchrone : création, sondage du statut toutes les 5 s, puis téléchargement et lecteur intégré.</p>
+      </div>
+      <div class="card">
+        <h3>CLI zaip &amp; API Node</h3>
+        <p>Un registre de commandes extensible, sortie machine-lisible <code class="inline">--json</code>, fonctions réutilisables : <code class="inline">runChat</code>, <code class="inline">runAsk</code>, <code class="inline">runImage</code>…</p>
+      </div>
+      <div class="card">
+        <h3>Robustesse intégrée</h3>
+        <p>Timeouts, réessais avec backoff exponentiel (429/5xx), cache des réponses recomputables, logs à niveaux.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="cli">
+    <h2>En ligne de commande</h2>
+    <p class="sub">Installation en deux commandes, puis toutes les capacités accessibles depuis le terminal.</p>
+    <pre>cd zai-part &amp;&amp; npm install
+
+node src/cli.js chat "Explique SSE en 3 phrases"
+node src/cli.js chat "Et en HTTP/2 ?" -s http     # session multi-tours persistée
+node src/cli.js ask "Nouvelles fonctionnalités de Node.js 24" --recency 60
+node src/cli.js image "Un renard astronaute, aquarelle" --size 1152x864
+node src/cli.js vision capture.png "Que voit-on dans cette image ?"
+node src/cli.js tts "Bonjour, test du toolkit." -o bonjour.wav
+node src/cli.js asr bonjour.wav                   # boucle complète voix vers texte
+node src/cli.js video --prompt "Une vague sur du sable" --quality speed --download
+node src/cli.js ask "Qu'est-ce que WebGPU ?" --json &gt; reponse.json</pre>
+
+    <h2 style="margin-top:34px">API web (Next.js)</h2>
+    <p class="sub">Dix routes API servent l'interface ; elles sont aussi utilisables directement avec curl.</p>
+    <pre>curl "$BASE/api/health"
+# {"ok":true,"sdkConfigured":true,"version":"2.0.0"}
+
+curl -X POST "$BASE/api/chat" \
+  -H "Content-Type: application/json" \
+  -d '{"message":"Bonjour, présente-toi en deux phrases."}'
+
+curl -X POST "$BASE/api/search" \
+  -H "Content-Type: application/json" \
+  -d '{"query":"GLM-4.6 benchmarks","count":5}'</pre>
+  </section>
+
+  <section id="architecture">
+    <h2>Pourquoi l'application tourne sur Vercel, et non sur GitHub Pages</h2>
+    <div class="panel">
+      <p>
+        GitHub Pages n'héberge que des fichiers statiques : HTML, CSS et JavaScript servis tels
+        quels, sans aucun backend. Or l'interface de <strong>zai-part</strong> s'appuie sur des
+        routes API Next.js qui appellent le SDK côté serveur — c'est ce qui permet de garder la
+        clé d'API strictement hors du navigateur.
+      </p>
+      <p>
+        Cette vitrine Pages présente donc le projet et propose le bouton de déploiement, tandis
+        que l'application interactive complète s'exécute sur Vercel, où les routes API tournent
+        en fonctions serverless et où la configuration passe par la variable d'environnement
+        <code class="inline">ZAI_CONFIG_JSON</code>.
+      </p>
+      <p>
+        Le navigateur ne parle qu'à son propre serveur : URLs relatives, une seule origine,
+        aucune dépendance tierce dans cette page.
+      </p>
+    </div>
+  </section>
+
+  <section id="deployer">
+    <h2>Déployer l'application en 2 minutes</h2>
+    <p class="sub">Le bouton ouvre Vercel avec le dépôt et le dossier <code class="inline">web</code> présélectionnés.</p>
+    <ol class="steps">
+      <li><b>Ouvrir le flux d'import.</b> Cliquez sur le bouton ci-dessous (ou sur vercel.com : Add New → Project → Import <em>outhaume-side/zai-part</em>).</li>
+      <li><b>Root Directory : <code class="inline">web</code>.</b> Présélectionné par le bouton — le reste du dépôt est le CLI.</li>
+      <li><b>Variable d'environnement <code class="inline">ZAI_CONFIG_JSON</code>.</b> Collez le contenu JSON de votre fichier <code class="inline">.z-ai-config</code> (jamais commité). Sans elle, l'interface affiche un bandeau « SDK non configuré ».</li>
+      <li><b>Deploy.</b> Vérifiez ensuite <code class="inline">GET /api/health</code> : <code class="inline">{"sdkConfigured": true}</code>. Chaque push sur <code class="inline">main</code> redéploiera automatiquement.</li>
+    </ol>
+    <a class="btn primary" href="https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fouthaume-side%2Fzai-part%2Ftree%2Fmain%2Fweb&amp;project-name=zaip-web&amp;repository-name=zai-part&amp;env=ZAI_CONFIG_JSON">Déployer sur Vercel</a>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <div>zai-part v2.0.0 — construit sur z-ai-web-dev-sdk</div>
+    <div>
+      <a href="https://github.com/outhaume-side/zai-part">Dépôt GitHub</a>
+      &nbsp;·&nbsp;
+      <a href="https://github.com/outhaume-side/zai-part#déploiement-sur-vercel">Documentation</a>
+      &nbsp;·&nbsp;
+      <a href="https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fouthaume-side%2Fzai-part%2Ftree%2Fmain%2Fweb&amp;project-name=zaip-web&amp;repository-name=zai-part&amp;env=ZAI_CONFIG_JSON">Déployer</a>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
