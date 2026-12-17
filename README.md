@@ -5,6 +5,8 @@
 CLI unique et une API réutilisable les capacités de chat, de vision, de synthèse vocale,
 de reconnaissance vocale, de génération d'images et de vidéos, ainsi que la recherche web.
 
+Vitrine web : <https://outhaume-side.github.io/zai-part/> · Dépôt : <https://github.com/outhaume-side/zai-part>
+
 ## Pourquoi cette version améliore le projet
 
 Une première approche consistait en des scripts isolés appelant le SDK individuellement.
@@ -152,6 +154,19 @@ npm install
 npm run dev        # http://localhost:3000
 ```
 
+### Vitrine GitHub Pages
+
+Le projet dispose d'une vitrine statique publiée sur GitHub Pages :
+**<https://outhaume-side.github.io/zai-part/>** (source : `docs/index.html`).
+
+Pour l'activer sur le dépôt : **Settings → Pages → Build and deployment → Source :
+Deploy from a branch → branche `main`, dossier `/docs`** → Save.
+
+GitHub Pages n'héberge que des fichiers statiques : la vitrine présente le projet et
+propose le bouton de déploiement, mais elle ne peut pas exécuter les routes API (aucun
+backend — un appel SDK côté navigateur exposerait la clé). L'application interactive
+complète se déploie donc sur Vercel, voir ci-dessous.
+
 ### Déploiement sur Vercel
 
 Le SDK lit normalement un fichier `.z-ai-config` (cwd, `~`, `/etc`). Sur Vercel, le disque
@@ -160,17 +175,19 @@ d'environnement **`ZAI_CONFIG_JSON`** (contenu JSON du fichier `.z-ai-config`, e
 `{"baseUrl":"…","apiKey":"…"}`). Si la variable est absente, le comportement fichier
 standard est conservé (CLI local inchangé).
 
-1. Poussez ce dépôt sur GitHub, puis sur [vercel.com](https://vercel.com) :
-   **Add New → Project → Import** le dépôt.
-2. **Root Directory** : `web` (le reste du projet est le CLI).
+1. Ouvrez le flux d'import avec le bouton direct (dépôt et dossier `web`
+   présélectionnés), ou manuellement sur [vercel.com](https://vercel.com) :
+   **Add New → Project → Import** `outhaume-side/zai-part`.
+
+   [![Déployer avec Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fouthaume-side%2Fzai-part%2Ftree%2Fmain%2Fweb&project-name=zaip-web&repository-name=zai-part&env=ZAI_CONFIG_JSON)
+
+2. **Root Directory** : `web` (présélectionné par le bouton ; le reste du projet est le CLI).
 3. **Environment Variables** : ajoutez `ZAI_CONFIG_JSON` avec le contenu JSON de votre
    `.z-ai-config`. Ne commitez jamais ce secret.
 4. Deploy. La page affiche un bandeau « SDK non configuré » tant que la variable manque,
-   et `GET /api/health` permet de vérifier `{ "sdkConfigured": true }`.
-
-> **Pourquoi pas GitHub Pages ?** Pages n'héberge que des fichiers statiques : aucun
-> backend, donc aucun appel SDK possible (clé exposée dans le navigateur). Vercel
-> exécute les routes API en serverless — c'est la cible naturelle de cette interface.
+   et `GET /api/health` permet de vérifier `{ "sdkConfigured": true }`. Une fois le projet
+   créé, chaque `git push` sur `main` déclenche automatiquement un redéploiement — le site
+   reste à jour sans action.
 
 ## Dépannage
 
@@ -190,6 +207,6 @@ standard est conservé (CLI local inchangé).
 
 ## Notes
 
-- Les réglages par défaut : sortie dans `/home/z/my-project/download`, cache 1 h, timeout
+- Les réglages par défaut : sortie dans `download/` (relatif au projet), cache 1 h, timeout
   2 min, 3 tentatives — ajustables via `.env` (voir `.env.example`).
 - Les sessions et le cache sont gitignorés ; ils restent locaux à ce répertoire.
