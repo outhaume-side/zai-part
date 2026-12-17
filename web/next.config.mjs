@@ -8,6 +8,9 @@ const projectRoot = path.resolve(webDir, '..');
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Build autonome : le bundle .next/standalone embarque server.js, les node_modules
+  // tracés et le code partagé (../src) — déployable tel quel sans `next start`.
+  output: 'standalone',
   outputFileTracingRoot: projectRoot,
 };
 

@@ -5,3 +5,4 @@ node_modules/
 *.log
 AGENTS.md
 .z-ai-config
+package-lock.json

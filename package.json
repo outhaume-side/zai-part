@@ -15,6 +15,9 @@
   "engines": {
     "node": ">=20.0.0"
   },
+  "workspaces": [
+    "web"
+  ],
   "dependencies": {
     "z-ai-web-dev-sdk": "^0.0.18"
   },
