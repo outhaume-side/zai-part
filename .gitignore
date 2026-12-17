@@ -1,0 +1,10 @@
+node_modules/
+sessions/
+.cache/
+output/
+*.log
+.env
+.zcode-site/
+.env.local
+.zcode-site.json
+.z-ai-config

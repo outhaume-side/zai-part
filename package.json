@@ -1,0 +1,22 @@
+{
+  "name": "zai-part",
+  "version": "2.0.0",
+  "description": "Toolkit IA modulaire construit sur z-ai-web-dev-sdk : chat multi-tours, vision, TTS, ASR, génération d'images/vidéos, recherche web et assistant de recherche.",
+  "type": "module",
+  "main": "src/index.js",
+  "bin": {
+    "zaip": "src/cli.js"
+  },
+  "scripts": {
+    "start": "node src/cli.js",
+    "demo": "node scripts/demo.mjs",
+    "help": "node src/cli.js --help"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "z-ai-web-dev-sdk": "^0.0.18"
+  },
+  "license": "MIT"
+}
