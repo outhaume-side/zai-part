@@ -10,11 +10,19 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 
-const MODEL_ID = process.env.ZAIP_LOCAL_MODEL || 'onnx-community/Qwen3-0.6B-ONNX';
+// Qwen2.5-0.5B-Instruct q4f16 (~483 Mo) : correct en français comme en anglais,
+// ~20 tok/s sur 2 threads — le meilleur rapport qualité/mémoire pour l'instance
+// 1 Go (choix validé par essais : SmolLM2-135M est trop faible en français,
+// Qwen3-0.6B est plus lourd et plus lent pour une qualité comparable).
+const MODEL_ID = process.env.ZAIP_LOCAL_MODEL || 'onnx-community/Qwen2.5-0.5B-Instruct';
 const DTYPE = 'q4f16';
 const MAX_NEW_TOKENS = 320;
 const HISTORY_MESSAGES = 16; // tours (user + assistant) conservés comme contexte
+// Threads d'inférence modérés : les arena d'onnxruntime croissent avec le nombre
+// de threads — sur l'instance 1 Go, 2 threads suffisent pour ~20 tok/s.
+const ORT_THREADS = Math.max(1, Number(process.env.ZAIP_ORT_THREADS) || 2);
 
 let status = 'idle'; // idle | loading | ready | unavailable
 let lastError = null;
@@ -64,10 +72,31 @@ function cacheDir() {
   return base;
 }
 
+/* ---------- Garde anti-crash mémoire ----------
+ * Le chargement du modèle peut tuer le conteneur (OOM) si la RAM est
+ * insuffisante. On écrit un flag avant le chargement et on l'efface une fois
+ * le modèle prêt : si le boot suivant trouve encore le flag, il démarre sans
+ * modèle local (start.sh pose ZAIP_LOCAL_MODEL_DISABLED=1) au lieu de
+ * reboucler sur un crash. Effacez <cacheDir>/local-model-attempt.flag* pour
+ * retenter manuellement.
+ */
+function attemptFlag() {
+  return path.join(cacheDir(), 'local-model-attempt.flag');
+}
+
 async function loadTransformers() {
-  // Import invisible pour le bundler (résolu par Node à l'exécution uniquement) :
-  // ainsi le build Vercel passe même sans le package installé.
-  const mod = await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ '@huggingface/transformers');
+  let mod;
+  const pkg = packageDir();
+  if (pkg) {
+    // Résolution explicite depuis le répertoire du package trouvé : un
+    // import() à spécificateur nu dépend de la position du fichier appelant
+    // (cassé hors du bundle), alors que ce require CJS marche partout —
+    // build Next comme exécution directe.
+    mod = createRequire(path.join(pkg, 'package.json'))('@huggingface/transformers');
+  } else {
+    // Hébergements où le package serait résolvable mais pas détecté plus haut.
+    mod = await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ '@huggingface/transformers');
+  }
   mod.env.cacheDir = cacheDir();
   mod.env.allowLocalModels = false;
   mod.env.allowRemoteModels = true;
@@ -84,18 +113,37 @@ function ensureLoaded() {
     lastError = 'package @huggingface/transformers absent de cet hébergement';
     return Promise.reject(new Error(lastError));
   }
+  if (process.env.ZAIP_LOCAL_MODEL_DISABLED === '1') {
+    status = 'unavailable';
+    lastError = 'chargement précédent interrompu (mémoire insuffisante ?) — démarrage sans modèle local';
+    return Promise.reject(new Error(lastError));
+  }
   status = 'loading';
   console.log(`[local-model] chargement de ${MODEL_ID} (${DTYPE})…`);
+  try {
+    fs.writeFileSync(attemptFlag(), String(Date.now()));
+  } catch {
+    /* ignoré */
+  }
   loadingPromise = (async () => {
     try {
       const mod = await loadTransformers();
       const { AutoTokenizer, AutoModelForCausalLM } = mod;
       [tokenizer, model] = await Promise.all([
         AutoTokenizer.from_pretrained(MODEL_ID),
-        AutoModelForCausalLM.from_pretrained(MODEL_ID, { dtype: DTYPE, device: 'cpu' }),
+        AutoModelForCausalLM.from_pretrained(MODEL_ID, {
+          dtype: DTYPE,
+          device: 'cpu',
+          session_options: { intra_op_num_threads: ORT_THREADS, inter_op_num_threads: 1 },
+        }),
       ]);
       status = 'ready';
       lastError = null;
+      try {
+        fs.rmSync(attemptFlag(), { force: true });
+      } catch {
+        /* ignoré */
+      }
       console.log(`[local-model] prêt : ${MODEL_ID} (${DTYPE})`);
       return { tokenizer, model };
     } catch (e) {
@@ -135,13 +183,12 @@ export async function localChat(messages, { maxNewTokens } = {}) {
   const prompt = tok.apply_chat_template(recent, {
     tokenize: false,
     add_generation_prompt: true,
-    enable_thinking: false, // le template insère un bloc <think> vide : réponse directe
   });
   const inputs = tok(prompt, { add_special_tokens: false });
   const inLen = inputs.input_ids.dims.at(-1);
   const out = await mod.generate({
     ...inputs,
-    max_new_tokens: maxNewTokens ?? MAX_NEW_TOKENS,
+    max_new_tokens: Math.max(16, Math.min(256, maxNewTokens ?? MAX_NEW_TOKENS)),
     do_sample: false,
   });
   const seq = typeof out.tolist === 'function' ? out.tolist()[0] : Array.from(out.data ?? []);

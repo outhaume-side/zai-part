@@ -39,6 +39,7 @@ export const POST = withErrors(async (request) => {
       sessionId: session.id,
       turns: session.messages.length,
       source: 'local',
+      model: st.model,
     });
   }
 
