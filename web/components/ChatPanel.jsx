@@ -72,7 +72,7 @@ export default function ChatPanel() {
       setSessionId(data.sessionId);
       setMessages((m) => [
         ...m,
-        { role: 'assistant', content: data.reply, thinking: data.thinking, ts: new Date().toISOString() },
+        { role: 'assistant', content: data.reply, thinking: data.thinking, source: data.source, ts: new Date().toISOString() },
       ]);
       refreshSessions();
     } catch (e) {
@@ -127,7 +127,7 @@ export default function ChatPanel() {
                   <pre>{m.thinking}</pre>
                 </details>
               ) : null}
-              {m.ts ? <div className="bubble-time">{nowTime()}</div> : null}
+              {m.ts ? <div className="bubble-time">{nowTime()}{m.source === 'local' ? ' · modèle local' : ''}</div> : null}
             </div>
           ))}
           {busy && <div className="bubble assistant"><span className="spinner" /> Le modèle réfléchit…</div>}

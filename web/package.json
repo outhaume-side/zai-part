@@ -1,6 +1,6 @@
 {
   "name": "zai-part-web",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "description": "Interface client web du toolkit zai-part : UI française + routes API Next.js autour de z-ai-web-dev-sdk.",
   "scripts": {

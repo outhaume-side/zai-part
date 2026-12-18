@@ -20,7 +20,7 @@ const TABS = [
 
 export default function Home() {
   const [tab, setTab] = useState('chat');
-  const [health, setHealth] = useState(null); // { sdkConfigured }
+  const [health, setHealth] = useState(null); // { sdkConfigured, localModel, localModelStatus }
 
   useEffect(() => {
     fetch('/api/health')
@@ -39,16 +39,26 @@ export default function Home() {
         <div className="spacer" />
         <div className={`pill ${health?.ok ? 'up' : ''}`}>
           <span className="dot" />
-          {health?.ok ? (health.sdkConfigured ? 'SDK configuré' : 'SDK non configuré') : 'API injoignable'}
+          {health?.ok ? (health.sdkConfigured ? 'SDK configuré' : health.localModel ? 'Mode local' : 'SDK non configuré') : 'API injoignable'}
         </div>
       </header>
 
       {health?.ok && !health.sdkConfigured && (
         <div className="warn-banner">
-          Le SDK n’a pas trouvé sa configuration : sur cet hébergement, définissez la variable
-          d’environnement <code className="inline">ZAI_CONFIG_JSON</code> (contenu JSON de votre
-          fichier <code className="inline">.z-ai-config</code>), puis redéployez. En local,
-          placez simplement <code className="inline">.z-ai-config</code> dans le projet ou votre dossier personnel.
+          {health.localModel ? (
+            <>
+              Clé API absente : le chat répond tout de même via le modèle local embarqué
+              (Qwen3-0.6B — réponses basiques). Images, voix, vidéo et recherche restent
+              indisponibles sans la variable <code className="inline">ZAI_CONFIG_JSON</code>.
+            </>
+          ) : (
+            <>
+              Le SDK n’a pas trouvé sa configuration : sur cet hébergement, définissez la variable
+              d’environnement <code className="inline">ZAI_CONFIG_JSON</code> (contenu JSON de votre
+              fichier <code className="inline">.z-ai-config</code>), puis redéployez. En local,
+              placez simplement <code className="inline">.z-ai-config</code> dans le projet ou votre dossier personnel.
+            </>
+          )}
         </div>
       )}
 
@@ -70,8 +80,9 @@ export default function Home() {
       </main>
 
       <footer className="footer">
-        zai-part v2.0.0 — SDK strictement backend : toutes les capacités passent par les routes
-        API de ce serveur, jamais depuis le navigateur.
+        zai-part v2.1.0 — SDK strictement backend : toutes les capacités passent par les routes
+        API de ce serveur, jamais depuis le navigateur. Un modèle local embarqué prend le relais
+        du chat quand le SDK n’est pas configuré.
       </footer>
     </div>
   );
