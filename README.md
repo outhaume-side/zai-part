@@ -189,6 +189,45 @@ standard est conservé (CLI local inchangé).
    créé, chaque `git push` sur `main` déclenche automatiquement un redéploiement — le site
    reste à jour sans action.
 
+### Mode local (site ZCode, sans clé API)
+
+Le site ZCode ([zai-part-f4df.zai-ai.site](https://zai-part-f4df.zai-ai.site)) embarque
+un **petit réseau de neurones local** : sans aucune configuration SDK, `/api/chat` bascule
+sur un LLM ONNX exécuté sur CPU dans le conteneur (`@huggingface/transformers` +
+`onnxruntime-node`). `/api/health` l'indique (`localModel: true`, `localModelStatus`) et
+les réponses locales portent `source: "local"` et le champ `model`.
+
+- **Modèle** : `HuggingFaceTB/SmolLM2-135M-Instruct` quantifié **int8** (~137 Mo) —
+  le plus gros modèle qui fonctionne et tient sur le runtime ZCode (528 Mo de
+  disque **partagés** entre le paquet déployé et `DATA_DIR`, `/tmp` étant sur le
+  même volume : SmolLM2-360M int8 = 365 Mo et Qwen2.5-0.5B int8 = 512 Mo n'y
+  rentrent pas, et q4f16 exige des tenseurs float16 refusés par onnxruntime 1.21
+  sur Node ≥ 24 — deux impasses mesurées en production). Qualité **limitée,
+  surtout en français** : ce repli est un chat de dépannage sans clé API, pas un
+  substitut au SDK. Un modèle plus gros reste possible via `ZAIP_LOCAL_MODEL` /
+  `ZAIP_LOCAL_DTYPE` sur un hébergement au disque plus généreux.
+- **Téléchargé au premier usage** : aucun poids dans git ni dans le paquet déployé —
+  transformers.js rapatrie le modèle depuis le Hub dans `DATA_DIR` au premier appel
+  (repris en cas d'interruption, mis en cache ensuite).
+- **Garde anti-crash mémoire** : un flag est écrit avant chaque chargement et effacé une
+  fois le modèle prêt. Si le conteneur meurt (OOM — le pic mesuré est ~1,4 Go pour une
+  instance de 1 Go), le boot suivant démarre sans modèle local au lieu de reboucler :
+  effacez `DATA_DIR/models/local-model-attempt.flag*` pour retenter.
+- **Dépendance d'inférence isolée** : `@huggingface/transformers` est installée
+  uniquement dans le stage par `scripts/assemble-stage.sh` (jamais dans
+  `web/package.json` — le bundle Vercel reste en pur « mode API ») ;
+  `web/lib/local-model.js` la résout explicitement à l'exécution (createRequire depuis
+  le répertoire du package, robuste hors bundle) et son absence est silencieuse ailleurs.
+- **Variables d'environnement** :
+  - `ZAIP_LOCAL_MODEL` — identifiant du modèle (défaut : SmolLM2-135M-Instruct) ;
+  - `ZAIP_LOCAL_DTYPE` — quantification ONNX (défaut : `int8` ; `q4f16` plus
+    compact mais cassé sur Node ≥ 24 avec onnxruntime 1.21) ;
+  - `ZAIP_ORT_THREADS` — threads onnxruntime (2 par défaut : mémoire vs vitesse) ;
+  - `ZAIP_MODEL_DIR` — cache des poids (défaut : `$DATA_DIR/models`) ;
+  - `ZAIP_LOCAL_MODEL_DISABLED` — posé par `start.sh` après un crash mémoire.
+- **Regénérer le stage** : `npm run build --workspace=web` puis
+  `bash scripts/assemble-stage.sh`, puis déploiement (`zcode-site deploy`).
+
 ## Dépannage
 
 - « Configuration file not found » : le SDK n'a trouvé ni `.z-ai-config` ni

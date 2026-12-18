@@ -8,12 +8,21 @@ export NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=768}"
 export DATA_DIR="${DATA_DIR:-$PWD/data}"; mkdir -p "$DATA_DIR"; export ZAIP_OUTPUT_DIR="$DATA_DIR"
 
 # ---- Modèle local de repli (aucune clé API requise) ----
-# Choix : Qwen2.5-0.5B-Instruct q4f16 — correct en français, ~20 tok/s sur 2
-# threads. Le téléchargement (483 Mo) se fait au premier usage par
-# transformers.js lui-même, dans DATA_DIR (repris en cas d'interruption).
-export ZAIP_LOCAL_MODEL="${ZAIP_LOCAL_MODEL:-onnx-community/Qwen2.5-0.5B-Instruct}"
+# Contraintes du runtime : 512 Mo de disque PARTAGÉS entre le paquet (~124 Mo)
+# et DATA_DIR ; Node 24 + onnxruntime 1.21 refusent les tenseurs float16 natifs.
+# Choix par défaut : SmolLM2-135M-Instruct int8 (137 Mo) — le plus gros qui
+# fonctionne et tient sur ce runtime (SmolLM2-360M int8 = 365 Mo et Qwen2.5-0.5B
+# int8 = 512 Mo ne rentrent pas dans DATA_DIR ; q4f16 exige float16, cassé).
+# Surchargeables : ZAIP_LOCAL_MODEL, ZAIP_LOCAL_DTYPE (et ZAIP_MODEL_DIR pour
+# déplacer le cache, ex. vers /tmp si l'espace s'y prête).
+export ZAIP_LOCAL_MODEL="${ZAIP_LOCAL_MODEL:-HuggingFaceTB/SmolLM2-135M-Instruct}"
+export ZAIP_LOCAL_DTYPE="${ZAIP_LOCAL_DTYPE:-int8}"
 # Threads d'inférence modérés : borne la mémoire native d'onnxruntime (1 Go).
 export ZAIP_ORT_THREADS="${ZAIP_ORT_THREADS:-2}"
+
+# Purge du cache de l'ancien modèle Qwen2.5-0.5B : son téléchargement partiel a
+# saturé le disque (ENOSPC). Idempotent, ne touche pas au modèle courant.
+rm -rf "$DATA_DIR/models/onnx-community"
 
 # Garde anti-crash mémoire : si le boot précédent est mort pendant le
 # chargement du modèle (flag encore présent), on démarre cette fois sans

@@ -12,12 +12,18 @@ import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 
-// Qwen2.5-0.5B-Instruct q4f16 (~483 Mo) : correct en français comme en anglais,
-// ~20 tok/s sur 2 threads — le meilleur rapport qualité/mémoire pour l'instance
-// 1 Go (choix validé par essais : SmolLM2-135M est trop faible en français,
-// Qwen3-0.6B est plus lourd et plus lent pour une qualité comparable).
-const MODEL_ID = process.env.ZAIP_LOCAL_MODEL || 'onnx-community/Qwen2.5-0.5B-Instruct';
-const DTYPE = 'q4f16';
+// SmolLM2-135M-Instruct int8 (~137 Mo) : le plus gros modèle qui fonctionne et
+// tient sur le runtime ZCode (528 Mo de disque PARTAGÉS entre le paquet déployé
+// et DATA_DIR — SmolLM2-360M int8 = 365 Mo et Qwen2.5-0.5B int8 = 512 Mo n'y
+// rentrent pas ; q4f16 exige des tenseurs float16, refusés par onnxruntime 1.21
+// sur Node ≥ 24). Qualité limitée en français : repli de dépannage, pas un
+// substitut au SDK. Un modèle plus gros reste possible via ZAIP_LOCAL_MODEL
+// (et ZAIP_LOCAL_DTYPE) sur un hébergement au disque plus généreux.
+const MODEL_ID = process.env.ZAIP_LOCAL_MODEL || 'HuggingFaceTB/SmolLM2-135M-Instruct';
+// q4f16 = le plus compact mais exige des tenseurs float16 (cassé sur Node ≥ 24
+// avec onnxruntime 1.21 : Float16Array natif refusé). int8 = activations fp32,
+// fonctionne partout, fichier un peu plus gros. Surchargable par env.
+const DTYPE = process.env.ZAIP_LOCAL_DTYPE || 'int8';
 const MAX_NEW_TOKENS = 320;
 const HISTORY_MESSAGES = 16; // tours (user + assistant) conservés comme contexte
 // Threads d'inférence modérés : les arena d'onnxruntime croissent avec le nombre
@@ -55,7 +61,7 @@ export function localModelPackaged() {
 
 /** État courant du moteur local, pour /api/health et l'interface. */
 export function localModelStatus() {
-  return { packaged: localModelPackaged(), status, model: MODEL_ID, error: lastError };
+  return { packaged: localModelPackaged(), status, model: MODEL_ID, dtype: DTYPE, error: lastError };
 }
 
 /* ---------- Cache du modèle (téléchargé au premier usage) ---------- */

@@ -40,15 +40,20 @@ cp -R "$SCRATCH/node_modules/." "$STAGE/node_modules/"
 # Élagage pour respecter les limites du runtime ZCode (paquet ≤ 200 Mo,
 # décompressé ≤ 400 Mo) : le site ne fait que de l'inférence de texte CPU
 # sur linux x86-64, donc on retire les plateformes étrangères, les
-# accélérateurs GPU et les backends Web.
-ORT="$STAGE/node_modules/onnxruntime-node/bin/napi-v3"
-rm -rf "$ORT/darwin" "$ORT/win32" "$ORT/linux/arm64"
-rm -f  "$ORT/linux/x64/libonnxruntime_providers_cuda.so" \
-       "$ORT/linux/x64/libonnxruntime_providers_tensorrt.so"
+# accélérateurs GPU et les backends Web. NB : selon la version d'onnxruntime,
+# les binaires vivent dans bin/napi-v3 (≤ 1.21) ou bin/napi-v6 (≥ 1.30) —
+# on élague les deux ; onnxruntime-web n'est plus embarqué depuis 1.30.
+for ORT in "$STAGE"/node_modules/onnxruntime-node/bin/napi-v3 \
+           "$STAGE"/node_modules/onnxruntime-node/bin/napi-v6; do
+  [ -d "$ORT" ] || continue
+  rm -rf "$ORT/darwin" "$ORT/win32" "$ORT/linux/arm64"
+  rm -f  "$ORT/linux/x64/libonnxruntime_providers_cuda.so" \
+         "$ORT/linux/x64/libonnxruntime_providers_tensorrt.so"
+done
 rm -rf "$STAGE/node_modules/onnxruntime-web"
 # NB : sharp est requis dès le chargement du bundle Node de transformers.js
 # (utilitaires image) — il doit rester présent même pour un usage texte.
-rm -f  "$STAGE/node_modules/@huggingface/transformers/dist/ort-wasm-simd-threaded.jsep.wasm"
+find "$STAGE/node_modules/@huggingface/transformers/dist" -name "*.wasm" -delete
 find "$STAGE/node_modules/@huggingface/transformers/dist" -name "*.map" -delete
 rm -rf "$SCRATCH"
 
